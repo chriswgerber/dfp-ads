@@ -73,9 +73,20 @@ class Import_Form extends Form {
 	public function prepare_data( $file ) {
 		echo '<h3>Choose the positions to import</h3>';
 		echo '<form id="CSVImport" name="CSVImport" method="post" enctype="multipart/form-data">';
-		$file   = new \SplFileObject( $file );
-		$reader = new CsvReader($file);
-		$reader->setHeaderRowNumber(0);
+		$file = new \SplFileObject( $file );
+		// CsvReader rewinds the stream for both the preview and the import.
+		// Remove the BOM before parsing so a quoted first header stays quoted.
+		$prefix = $file->fgetc() . $file->fgetc() . $file->fgetc();
+		if ( "\xEF\xBB\xBF" === $prefix ) {
+			$csv = new \SplTempFileObject();
+			while ( ! $file->eof() ) {
+				$csv->fwrite( $file->fgets() );
+			}
+			$file = $csv;
+		}
+		$file->rewind();
+		$reader = new CsvReader( $file );
+		$reader->setHeaderRowNumber( 0 );
 		$this->results_table( $reader );
         $this->setup_data( $reader );
 		echo '<br />';
